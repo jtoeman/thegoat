@@ -943,7 +943,7 @@ body.arcade .stage.picked .arcade-tagline{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script>
-const BUILD = "B202";
+const BUILD = "B203";
 /* Analytics: the Froobaloo Amplitude project, shared with the hub. Every event carries game "goat". */
 const AMP_KEY = "6ae928be8b28b6eb768a79b0fdf1fb3f";
 function track(name, props){ try{ if(window.amplitude) window.amplitude.track(name, Object.assign({ game: "goat", build: BUILD }, props || {})); }catch(e){} }
@@ -2068,9 +2068,10 @@ function showLadderEnd(){
     .sort((a, b) => (goatsOf(b) - goatsOf(a)) || (winsOf(b) - winsOf(a)))[0];
   const newName = S.champ;
   const newItem = newName && CUR.byName[newName];
-  const bgName = communityTop || (S.ranked[0] && S.ranked[0] !== newName ? S.ranked[0] : null) || newName;
-  const bgItem = bgName && CUR.byName[bgName];
+  // B203: the background is the same #1 the card names (your GOAT), so the picture matches the text.
   const myTop = categoryTop(CUR) || S.ranked[0];
+  const bgName = (myTop && CUR.byName[myTop] ? myTop : null) || communityTop || (S.ranked[0] && S.ranked[0] !== newName ? S.ranked[0] : null) || newName;
+  const bgItem = bgName && CUR.byName[bgName];
   const topItem = myTop && CUR.byName[myTop];
   const stat = n => `${winsOf(n)} ${winsOf(n) === 1 ? "win" : "wins"}`;
   const goatLine = n => `<img class='crown-ico' src='assets/goat-crown.png' alt=''> ${goatsOf(n)} GOAT${goatsOf(n) === 1 ? "" : "s"}`;
