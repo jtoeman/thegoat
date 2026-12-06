@@ -1,0 +1,13 @@
+{
+  "key": "mcu-movies/ant-man-and-the-wasp.jpg",
+  "source_url": null,
+  "original_width": 600,
+  "original_height": 889,
+  "original_bytes": 248270,
+  "width": 600,
+  "height": 889,
+  "bytes": 248270,
+  "resized": false,
+  "rule": "long edge over 1200 px or file over 500 KB -> 1080 px wide JPEG, quality 80",
+  "ingested_at": "2026-12-06T17:19:07+00:00"
+}

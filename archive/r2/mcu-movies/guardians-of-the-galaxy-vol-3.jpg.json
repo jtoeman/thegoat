@@ -1,0 +1,13 @@
+{
+  "key": "mcu-movies/guardians-of-the-galaxy-vol-3.jpg",
+  "source_url": null,
+  "original_width": 600,
+  "original_height": 889,
+  "original_bytes": 227333,
+  "width": 600,
+  "height": 889,
+  "bytes": 227333,
+  "resized": false,
+  "rule": "long edge over 1200 px or file over 500 KB -> 1080 px wide JPEG, quality 80",
+  "ingested_at": "2026-12-06T17:20:06+00:00"
+}

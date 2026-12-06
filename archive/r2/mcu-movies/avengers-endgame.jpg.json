@@ -1,0 +1,13 @@
+{
+  "key": "mcu-movies/avengers-endgame.jpg",
+  "source_url": null,
+  "original_width": 600,
+  "original_height": 845,
+  "original_bytes": 263413,
+  "width": 600,
+  "height": 845,
+  "bytes": 263413,
+  "resized": false,
+  "rule": "long edge over 1200 px or file over 500 KB -> 1080 px wide JPEG, quality 80",
+  "ingested_at": "2026-12-06T17:19:14+00:00"
+}

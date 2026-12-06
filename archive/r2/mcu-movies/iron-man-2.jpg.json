@@ -1,0 +1,13 @@
+{
+  "key": "mcu-movies/iron-man-2.jpg",
+  "source_url": null,
+  "original_width": 600,
+  "original_height": 855,
+  "original_bytes": 95506,
+  "width": 600,
+  "height": 855,
+  "bytes": 95506,
+  "resized": false,
+  "rule": "long edge over 1200 px or file over 500 KB -> 1080 px wide JPEG, quality 80",
+  "ingested_at": "2026-12-06T17:20:15+00:00"
+}

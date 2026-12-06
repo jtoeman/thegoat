@@ -1,0 +1,13 @@
+{
+  "key": "mcu-movies/guardians-of-the-galaxy.jpg",
+  "source_url": null,
+  "original_width": 600,
+  "original_height": 886,
+  "original_bytes": 113795,
+  "width": 600,
+  "height": 886,
+  "bytes": 113795,
+  "resized": false,
+  "rule": "long edge over 1200 px or file over 500 KB -> 1080 px wide JPEG, quality 80",
+  "ingested_at": "2026-12-06T17:20:10+00:00"
+}

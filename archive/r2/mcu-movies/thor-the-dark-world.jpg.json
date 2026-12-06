@@ -1,0 +1,13 @@
+{
+  "key": "mcu-movies/thor-the-dark-world.jpg",
+  "source_url": null,
+  "original_width": 600,
+  "original_height": 886,
+  "original_bytes": 106495,
+  "width": 600,
+  "height": 886,
+  "bytes": 106495,
+  "resized": false,
+  "rule": "long edge over 1200 px or file over 500 KB -> 1080 px wide JPEG, quality 80",
+  "ingested_at": "2026-12-06T17:21:13+00:00"
+}

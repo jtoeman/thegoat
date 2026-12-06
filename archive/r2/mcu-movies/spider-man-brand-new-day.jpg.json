@@ -1,0 +1,13 @@
+{
+  "key": "mcu-movies/spider-man-brand-new-day.jpg",
+  "source_url": null,
+  "original_width": 600,
+  "original_height": 889,
+  "original_bytes": 192903,
+  "width": 600,
+  "height": 889,
+  "bytes": 192903,
+  "resized": false,
+  "rule": "long edge over 1200 px or file over 500 KB -> 1080 px wide JPEG, quality 80",
+  "ingested_at": "2026-12-06T17:20:34+00:00"
+}

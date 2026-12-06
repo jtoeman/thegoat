@@ -1,0 +1,13 @@
+{
+  "key": "mcu-movies/black-panther-wakanda-forever.jpg",
+  "source_url": null,
+  "original_width": 1200,
+  "original_height": 1777,
+  "original_bytes": 493650,
+  "width": 1080,
+  "height": 1599,
+  "bytes": 283996,
+  "resized": true,
+  "rule": "long edge over 1200 px or file over 500 KB -> 1080 px wide JPEG, quality 80",
+  "ingested_at": "2026-12-06T17:19:22+00:00"
+}

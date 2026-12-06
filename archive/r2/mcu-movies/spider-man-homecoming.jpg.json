@@ -1,0 +1,13 @@
+{
+  "key": "mcu-movies/spider-man-homecoming.jpg",
+  "source_url": null,
+  "original_width": 600,
+  "original_height": 861,
+  "original_bytes": 218774,
+  "width": 600,
+  "height": 861,
+  "bytes": 218774,
+  "resized": false,
+  "rule": "long edge over 1200 px or file over 500 KB -> 1080 px wide JPEG, quality 80",
+  "ingested_at": "2026-12-06T17:20:42+00:00"
+}

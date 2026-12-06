@@ -1,0 +1,13 @@
+{
+  "key": "mcu-movies/spider-man-no-way-home.jpg",
+  "source_url": null,
+  "original_width": 1200,
+  "original_height": 1778,
+  "original_bytes": 581552,
+  "width": 1080,
+  "height": 1600,
+  "bytes": 321309,
+  "resized": true,
+  "rule": "long edge over 1200 px or file over 500 KB -> 1080 px wide JPEG, quality 80",
+  "ingested_at": "2026-12-06T17:20:46+00:00"
+}

@@ -1,0 +1,13 @@
+{
+  "key": "mcu-movies/avengers-age-of-ultron.jpg",
+  "source_url": null,
+  "original_width": 600,
+  "original_height": 889,
+  "original_bytes": 120943,
+  "width": 600,
+  "height": 889,
+  "bytes": 120943,
+  "resized": false,
+  "rule": "long edge over 1200 px or file over 500 KB -> 1080 px wide JPEG, quality 80",
+  "ingested_at": "2026-12-06T17:19:11+00:00"
+}
