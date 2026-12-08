@@ -241,6 +241,8 @@ body{font-family:system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif; font
 /* The locked Mashups progress line is in the stats home card; on this short tile it would overflow. */
 .tile.mashup.locked .tile-n + .tile-n{display:none}
 .tile.locked{filter:grayscale(1); opacity:.6; cursor:not-allowed; box-shadow:none}
+/* B204: starburst badge on the MCU Movies tile. Sits over the tile corner and ignores taps. */
+.tile .burst{position:absolute; top:-10px; right:-10px; width:66px; height:66px; display:grid; place-items:center; background:#ffd23f; color:#111; font:15px/1 Impact,"Arial Narrow",sans-serif; text-transform:uppercase; letter-spacing:.04em; clip-path:polygon(50% 0%,61% 12%,76% 6%,80% 21%,95% 24%,89% 38%,100% 50%,89% 62%,95% 76%,80% 79%,76% 94%,61% 88%,50% 100%,39% 88%,24% 94%,20% 79%,5% 76%,11% 62%,0% 50%,11% 38%,5% 24%,20% 21%,24% 6%,39% 12%); filter:drop-shadow(2px 2px 0 #000); transform:rotate(12deg); z-index:2; pointer-events:none}
 .tile.current:hover::after{content:"Now playing"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; border-radius:13px; background:rgba(7,10,20,.72); color:#fff; font:22px/1 Impact,"Arial Narrow",system-ui,sans-serif; text-transform:uppercase; text-shadow:2px 2px 0 #000}
 /* GOAT band: a slim gold strip across the top of the tile. Name on the left, crown on the right, a slanted end. */
 .tile.has-goat .tile-e{font-size:30px; margin-top:30px}
@@ -943,7 +945,7 @@ body.arcade .stage.picked .arcade-tagline{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script>
-const BUILD = "B203";
+const BUILD = "B204";
 /* Analytics: the Froobaloo Amplitude project, shared with the hub. Every event carries game "goat". */
 const AMP_KEY = "6ae928be8b28b6eb768a79b0fdf1fb3f";
 function track(name, props){ try{ if(window.amplitude) window.amplitude.track(name, Object.assign({ game: "goat", build: BUILD }, props || {})); }catch(e){} }
@@ -2799,6 +2801,8 @@ function mashupTileHTML(){
 let editing = false;
 // Category tiles appear in a random order, set once per page load so the order holds while you play.
 let pickerOrder = null;
+// B204: the MCU Movies category gets the starburst badge, and is the first tile for new users (no picks yet).
+const NEW_CAT = "mcumovies";
 /* The suggest box is a prompt once the player has crowned five GOATs. */
 function suggestBoxHTML(){
   const goats = CATEGORIES.filter(c => hasMyGoat(c)).length;
@@ -2811,7 +2815,9 @@ function renderPicker(){
   if(!pickerOrder) pickerOrder = shuffleList(CATEGORIES.map(c => c.id));
   // The category you last played sits upper left; the rest keep the random order.
   const ordered = pickerOrder.map(id => CATEGORIES.find(c => c.id === id));
-  const first = CUR && CATEGORIES.includes(CUR) ? CUR : null;
+  // B204: a new user (no picks yet) sees MCU Movies first; everyone else keeps the last-played category first.
+  const isNew = Object.keys(myPicks).length === 0;
+  const first = isNew ? (CATEGORIES.find(c => c.id === NEW_CAT) || null) : (CUR && CATEGORIES.includes(CUR) ? CUR : null);
   const shown = (first ? [first, ...ordered.filter(c => c !== first)] : ordered).filter(c => editing || !hid.has(c.id));
   const tiles = shown.map(c => {
     const top = categoryTop(c);
@@ -2820,6 +2826,7 @@ function renderPicker(){
     return `
     <button class="tile${c === CUR ? " current" : ""}${off ? " is-hidden" : ""}${top ? " has-goat" : ""}" data-id="${c.id}" style="background:${tileBg(c, photo)}">
       ${photo ? "" : `<span class="tile-e" aria-hidden="true">${c.e}</span>`}
+      ${c.id === NEW_CAT ? '<span class="burst" aria-hidden="true">New</span>' : ""}
       <span class="tile-name display"${photo ? ' style="margin-top:auto"' : ""}>${c.name} (${playableItems(c).length})</span>
       ${top ? `<span class="tile-goat"><span class="tg-name">${top}</span><img class='crown-ico' src='assets/goat-crown.png' alt=''></span>` : ""}
       ${editing ? `<span class="hide-tag">${off ? "Show" : "Hide"}</span>` : ""}
