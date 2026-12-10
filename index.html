@@ -488,7 +488,8 @@ body.home #resetBtn{display:none}
 .hero-nums{display:grid; gap:6px; flex:1; min-width:0}
 .hero-nums div{display:flex; justify-content:space-between; gap:8px; font-size:13px; border-bottom:1px dashed #222c48; padding-bottom:4px}
 .hero-nums span{color:var(--mute)}
-.hero-nums b{color:var(--yellow); font-variant-numeric:tabular-nums; white-space:nowrap}
+.hero-nums b{color:var(--yellow); font-variant-numeric:tabular-nums; min-width:0; max-width:62%; text-align:right; overflow-wrap:anywhere}
+.hero-nums span{min-width:0}
 .seg{display:flex; background:#1b2440; border:2px solid #000; margin:6px 0 6px}
 .seg button{flex:1; font:14px Impact,"Arial Narrow",sans-serif; text-transform:uppercase; letter-spacing:.05em; padding:7px 4px; background:none; color:var(--mute); border:0; cursor:pointer}
 .seg button.on{background:var(--yellow); color:#111}
@@ -948,7 +949,7 @@ body.arcade .stage.picked .arcade-tagline{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script>
-const BUILD = "B205";
+const BUILD = "B206";
 /* Analytics: the Froobaloo Amplitude project, shared with the hub. Every event carries game "goat". */
 const AMP_KEY = "6ae928be8b28b6eb768a79b0fdf1fb3f";
 function track(name, props){ try{ if(window.amplitude) window.amplitude.track(name, Object.assign({ game: "goat", build: BUILD }, props || {})); }catch(e){} }
@@ -1249,6 +1250,9 @@ let db = null;                // Supabase client once connected, else null
 let uid = null;               // this viewer's Supabase user id, or null if sign-in failed
 let myPicks = {};             // key -> {w, c, b, o, l, r, z, t, g}; this viewer's picks, all categories
 let othersPicks = new Map();  // viewer id -> picks object, for everyone else
+let myCrowns = new Map();     // "cat|item" -> crown time (ms): this viewer's crowned GOATs, one row each
+let othersCrowns = new Map(); // viewer id -> Set of "cat|item", for everyone else
+const pendingCrowns = new Map(); // crowns being saved; kept through a refresh until the server has them
 let statsReady = false;
 let statsError = false;       // true when the last vote fetch failed or timed out
 const SESSION_START = Date.now();   // picks made since this page opened count as "this session"
@@ -1418,10 +1422,7 @@ function renderStartRow(){
    no new run, Mashups or Arcade pair includes it. Crowns are the winner of the crowned rows. */
 function crownedIn(cat){
   const out = new Set();
-  Object.keys(myPicks).forEach(k => {
-    const p = myPicks[k];
-    if(p && p.g && parseKey(k).cat === cat.id) out.add(p.w);
-  });
+  myCrowns.forEach((t, id) => { const [c, item] = id.split("|"); if(c === cat.id) out.add(item); });
   return out;
 }
 function playableItems(cat){
@@ -1486,12 +1487,12 @@ function onVotes(rows){
     const key = (r.category === "fruit" ? "" : r.category + ":") + r.matchup_key;
     if(uid && r.user_id === uid){
       mine[key] = { w: r.winner, t: r.picked_at || 0, c: r.device_type, b: r.browser, o: r.os,
-                    l: r.browser_language, r: r.region_hint, z: r.timezone, g: r.crowned ? 1 : 0 };
+                    l: r.browser_language, r: r.region_hint, z: r.timezone };
       return;
     }
     if(r.is_seed) return;
     if(!next.has(r.user_id)) next.set(r.user_id, {});
-    next.get(r.user_id)[key] = { w: r.winner, g: r.crowned ? 1 : 0 };
+    next.get(r.user_id)[key] = { w: r.winner };
   });
   othersPicks = next;
   // local picks win over a fetch that may lag our own write
@@ -1556,12 +1557,62 @@ async function fetchVotes(){
   }
   return all;
 }
+/* Crowned GOATs live in their own table: one row per player, category and item. Pick rows never carry a crown. */
+async function fetchCrowns(){
+  const all = [];
+  const PAGE = 1000;
+  for(let from = 0; ; from += PAGE){
+    const { data, error } = await db.from("crowns")
+      .select("user_id, category, item, crowned_at")
+      .order("created_at", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if(error) throw error;
+    all.push(...data);
+    if(data.length < PAGE) break;
+  }
+  return all;
+}
+function applyCrowns(rows){
+  const mineMap = new Map();
+  const others = new Map();
+  rows.forEach(r => {
+    const id = r.category + "|" + r.item;
+    if(uid && r.user_id === uid){ mineMap.set(id, r.crowned_at || 0); return; }
+    if(!others.has(r.user_id)) others.set(r.user_id, new Set());
+    others.get(r.user_id).add(id);
+  });
+  pendingCrowns.forEach((t, id) => { if(!mineMap.has(id)) mineMap.set(id, t); });
+  myCrowns = mineMap;
+  othersCrowns = others;
+}
+/* Saves one crown. Resolves true when the server has it. */
+function writeCrown(cat, item, t){
+  if(!db || !uid) return Promise.resolve(false);
+  const job = writeChain.then(async () => {
+    const { error } = await db.from("crowns").upsert({ user_id: uid, category: cat, item, crowned_at: t }, { onConflict: "user_id,category,item" });
+    if(error) throw error;
+  });
+  writeChain = job.catch(() => {});
+  return job.then(() => true, e => { console.warn("crown not saved", e); return false; });
+}
+/* Replaces all of this viewer's crown rows with myCrowns (used by reset). Queued like writeCrown. */
+function syncCrowns(){
+  if(!db || !uid) return;
+  const rows = [...myCrowns].map(([id, t]) => { const [cat, item] = id.split("|"); return { user_id: uid, category: cat, item, crowned_at: t }; });
+  writeChain = writeChain.then(async () => {
+    const { error: delErr } = await db.from("crowns").delete().eq("user_id", uid);
+    if(delErr) throw delErr;
+    if(rows.length){ const { error } = await db.from("crowns").insert(rows); if(error) throw error; }
+  }).catch(e => console.warn("crowns not synced", e));
+}
 function withTimeout(p, ms){
   return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
 }
 async function refreshVotes(){
   if(!db) return;
   try{
+    const crownRows = await withTimeout(fetchCrowns(), 10000);
+    applyCrowns(crownRows);
     onVotes(await withTimeout(fetchVotes(), 10000));
     statsError = false;
   }catch(e){
@@ -1706,7 +1757,7 @@ function pickRows(picks){
       region_hint: e.r || null,
       timezone: e.z || null,
       picked_at: e.t || Date.now(),
-      crowned: !!e.g,
+      crowned: false,
       is_seed: false,
       updated_at: new Date().toISOString()
     };
@@ -2736,14 +2787,9 @@ function categoryTop(c){
 }
 /* Your GOATs in one category, in the order you crowned them: the first one stays #1, each later crown ranks below it. */
 function crownOrder(c){
-  const first = new Map();
-  Object.keys(myPicks).forEach(k => {
-    const p = myPicks[k];
-    if(!p || !p.g || parseKey(k).cat !== c.id) return;
-    const t = p.t || 0;
-    if(!first.has(p.w) || t < first.get(p.w)) first.set(p.w, t);
-  });
-  return [...first.keys()].sort((a, b) => first.get(a) - first.get(b));
+  const rows = [];
+  myCrowns.forEach((t, id) => { const [cat, item] = id.split("|"); if(cat === c.id) rows.push([item, t]); });
+  return rows.sort((a, b) => a[1] - b[1]).map(r => r[0]);
 }
 /* Distinct items this viewer has voted on in one category. */
 /* Picks this player has made in a category: one per matchup, the latest one counts. */
@@ -2751,7 +2797,7 @@ function categoryPicks(c){ return Object.keys(myPicks).filter(k => parseKey(k).c
 const MASHUP_MIN_CATS = 3;   // Mashups opens once a player is ready in this many categories
 const MASHUP_PICKS = 5;      // picks in one category that make it ready (crowning a GOAT in it always does)
 /* A category is ready for you when you have crowned a GOAT in it, or made at least MASHUP_PICKS picks in it. */
-function hasMyGoat(c){ return Object.keys(myPicks).some(k => { const p = parseKey(k); return p.cat === c.id && myPicks[k] && myPicks[k].g; }); }
+function hasMyGoat(c){ return crownedIn(c).size > 0; }
 function catReady(c){ return hasMyGoat(c) || categoryPicks(c) >= MASHUP_PICKS; }
 /* B92: categories a player has hidden. Hidden ones leave the picker, Mashups and the stats home list. Saved per browser. */
 function hiddenIds(){ const v = readStore("goat_hidden_cats"); return new Set(Array.isArray(v) ? v : []); }
@@ -2896,8 +2942,8 @@ function markCoach(id){ const s = coachSeen(); s[id] = true; writeStore("goat_co
 function myGoatInfo(){
   for(const c of CATEGORIES){
     if(!hasMyGoat(c)) continue;
-    const k = Object.keys(myPicks).find(k => { const p = parseKey(k); return p.cat === c.id && myPicks[k] && myPicks[k].g; });
-    if(k) return { champ: myPicks[k].w, cat: c };
+    const top = crownOrder(c)[0];
+    if(top) return { champ: top, cat: c };
   }
   return null;
 }
@@ -3419,13 +3465,20 @@ function globalBoards(){
       const pair = b.pairs[pa + "|" + pb] || (b.pairs[pa + "|" + pb] = { a: pa, b: pb, aw: 0, bw: 0 });
       if(w === pa) pair.aw++; else pair.bw++;
       b.wins[w] = (b.wins[w] || 0) + 1;
-      if(picks[k].g){ (b.crowns[w] || (b.crowns[w] = new Set())).add(who); }
       b.picks++;
       b.players.add(who);
     });
   };
   othersPicks.forEach((picks, who) => add(picks, who));
   add(myPicks, "me");
+  // Crowns come from their own table, so they never depend on which pick row was saved last.
+  const addCrowns = (set, who) => set.forEach(id => {
+    const [cat, item] = id.split("|");
+    const b = boards[cat] || (boards[cat] = { wins: {}, crowns: {}, pairs: {}, players: new Set(), picks: 0 });
+    (b.crowns[item] || (b.crowns[item] = new Set())).add(who);
+  });
+  othersCrowns.forEach((set, who) => addCrowns(set, who));
+  addCrowns(new Set(myCrowns.keys()), "me");
   return boards;
 }
 /* Head-to-head rows, the way a fight card or a sports matchup is laid out: fighter, split bar, fighter.
@@ -3655,9 +3708,15 @@ async function crownGoat(){
   if(!await confirmBox(`Crown ${champ} the GOAT?`,
       `Records ${champ} as the winner over all ${others.length} other ${CUR.name.toLowerCase()}. ${champ} then leaves ${CUR.name} for you and this run ends at #${S.ranked.length + 1}.`,
       "Crown", CUR.byName[champ])) return;
-  others.forEach(n => { myPicks[keyFor(champ, n)] = Object.assign({ w: champ, g: 1 }, DEVICE, { t: Date.now() }); });
+  const crownT = Date.now();
+  const crownId = CUR.id + "|" + champ;
+  pendingCrowns.set(crownId, crownT);
+  myCrowns.set(crownId, crownT);
   recomputeWins();
-  writePicks();
+  writeCrown(CUR.id, champ, crownT).then(ok => {
+    pendingCrowns.delete(crownId);
+    if(!ok){ myCrowns.delete(crownId); toast("Crown not saved. Check your connection and crown again."); renderPicker(); }
+  });
   hideOops();
   const act = markAction();
   if(CUR === MASHUP) earnTokens(act, ["mashup_goat", "mg:" + champ]);
@@ -3763,9 +3822,12 @@ function removePicks(test){
   const next = {};
   Object.keys(myPicks).forEach(k => { if(!test(k, parseKey(k))) next[k] = myPicks[k]; });
   myPicks = next;
+  // Crowns in the same scope go with the picks.
+  [...myCrowns.keys()].forEach(id => { const [cat, item] = id.split("|"); if(test(null, { cat, x: item, y: item })) myCrowns.delete(id); });
   hideOops();
   recomputeWins();
   writePicks();
+  syncCrowns();
 }
 function restartRun(cat){
   writeStore(cat.ladderKey, null);
