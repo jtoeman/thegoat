@@ -949,7 +949,7 @@ body.arcade .stage.picked .arcade-tagline{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script>
-const BUILD = "B206";
+const BUILD = "B207";
 /* Analytics: the Froobaloo Amplitude project, shared with the hub. Every event carries game "goat". */
 const AMP_KEY = "6ae928be8b28b6eb768a79b0fdf1fb3f";
 function track(name, props){ try{ if(window.amplitude) window.amplitude.track(name, Object.assign({ game: "goat", build: BUILD }, props || {})); }catch(e){} }
@@ -2348,6 +2348,11 @@ function challengeUrl(x, y){
 }
 /* Category links: #cat-<id> opens that category. Mashups is #cat-mashup. */
 function catUrl(){ return SITE_URL + "#cat-" + (CUR === MASHUP ? "mashup" : CUR.id); }
+/* Share Tapped when a share button opens the sheet; Share Completed (with method) when
+   Copy link works or the native sheet closes without a cancel. We can't tell if a message was sent. */
+let shareProps = {};
+function tapShare(props){ shareProps = props; track("Share Tapped", props); }
+function shareCompleted(method){ track("Share Completed", Object.assign({ method }, shareProps)); }
 function openShare(text, url){
   $("shareText").textContent = text;
   $("shareUrl").value = url;
@@ -2357,11 +2362,11 @@ function openShare(text, url){
   setTimeout(() => { $("shareUrl").focus(); $("shareUrl").select(); }, 50);
 }
 function shareMatch(x, y){
-  track("Share Clicked", { result: "matchup", category: CUR.id });
+  tapShare({ result: "matchup", category: CUR.id });
   openShare(`Blind vote: ${x} or ${y}? Pick first, then see how the crowd voted.`, challengeUrl(x, y));
 }
 function shareRanking(){
-  track("Share Clicked", { result: "ranking", category: CUR.id, items_ranked: S.ranked.length });
+  tapShare({ result: "ranking", category: CUR.id, items_ranked: S.ranked.length });
   const list = S.ranked.slice(0, 10).map((f, i) => `${i + 1}. ${f}`).join("\n")
     + (S.ranked.length > 10 ? `\n…and ${S.ranked.length - 10} more` : "");
   openShare(`My ${CUR.name} ranking on The GOAT:\n${list}`, catUrl());
@@ -2380,10 +2385,12 @@ async function copyLink(){
 }
 $("shareCopy").addEventListener("click", async () => {
   const ok = await copyLink();
+  if(ok) shareCompleted("clipboard");
   $("shareMsg").textContent = ok ? "Copied. Send it to your friend." : "Could not copy here. The link is selected. Copy it yourself.";
 });
 $("shareNative").addEventListener("click", () => {
   navigator.share({ title: "The GOAT", text: $("shareText").textContent, url: $("shareUrl").value })
+    .then(() => shareCompleted("share_sheet"))
     .catch(() => { $("shareMsg").textContent = "Sharing was closed or blocked here. Use Copy link instead."; });
 });
 $("shareClose").addEventListener("click", () => $("shareSheet").classList.add("hidden"));
@@ -3614,7 +3621,7 @@ function showGoatCrown(champ){
     <div class="actions"><button class="btn primary" id="gcShare"><span>Ask your friends</span></button><button class="btn" id="gcContinue"><span>See my ranking</span></button></div>`;
   $("goatCrown").classList.remove("hidden");
   $("gcShare").onclick = () => {
-    track("Share Clicked", { result: "crown", category: CUR.id });
+    tapShare({ result: "crown", category: CUR.id });
     openShare(`I just declared ${champ} is The GOAT of ${CUR.name}. HBU?`, catUrl());
   };
   // See my ranking: the player's own ranking page (Find #N / Start fresh), not the category's Overall GOAT page.
