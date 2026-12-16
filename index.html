@@ -307,7 +307,7 @@ section#unlock,section#arcadeEnd{position:fixed; inset:0; z-index:60; padding:12
 .token-chip.hidden{display:none}
 #coachActions{margin-top:16px}
 .intro-card{position:relative; width:100%; max-width:360px; padding:26px 20px 20px; text-align:center; overflow:hidden; background:linear-gradient(165deg,#1d2650,#0b1024 70%); border:3px solid #000; border-radius:18px; box-shadow:6px 6px 0 #000, 0 0 0 3px var(--yellow); animation:introPop .5s cubic-bezier(.2,1.35,.4,1) both}
-.intro-band{position:absolute; left:-10%; right:-10%; top:0; height:14px; transform:skewY(-4deg); background:linear-gradient(90deg,#e8303a 0 50%,#2d6fd6 50% 100%); border-bottom:3px solid #000}
+.intro-band{position:absolute; left:-10%; right:-10%; top:0; height:14px; transform:skewY(-4deg); background:linear-gradient(90deg,#ff8a1f 0 50%,#1fbfa8 50% 100%); border-bottom:3px solid #000}
 .intro-title{margin:14px 0 10px; font-size:clamp(36px,12vw,52px); line-height:.95; color:var(--yellow); text-shadow:3px 3px 0 #000; animation:introWobble 2.6s ease-in-out infinite}
 .intro-q{margin:14px 0 2px; font-size:clamp(18px,6vw,24px); line-height:1.1; color:#fff; text-shadow:2px 2px 0 #000}
 .intro-q span{color:var(--orange)}
@@ -619,6 +619,9 @@ body.home .foot, body.home .hint{display:none !important}
 /* B210: Arcade Ready card: a light veil so the game stays visible behind it; the countdown digit */
 #arcadeWelcome{background:rgba(5,7,14,.25)}
 .arcade-count{margin:0; text-align:center; font-size:84px; line-height:1; color:var(--yellow); text-shadow:4px 4px 0 #000}
+/* B211: flat picker tiles, no gradients. Rank keeps its GOAT photo when it has one. */
+#picker .tile.arcade{background:#1fb3a0 !important}
+#picker .tile.mashup:not(.has-goat){background:#8e44e0 !important}
 </style>
 <script src="https://froobaloo.com/kit/froobaloo.js" defer></script>
 </head>
@@ -962,7 +965,7 @@ body.home .foot, body.home .hint{display:none !important}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script>
-const BUILD = "B210";
+const BUILD = "B211";
 /* Analytics: the Froobaloo Amplitude project, shared with the hub. Every event carries game "goat". */
 const AMP_KEY = "6ae928be8b28b6eb768a79b0fdf1fb3f";
 function track(name, props){ try{ if(window.amplitude) window.amplitude.track(name, Object.assign({ game: "goat", build: BUILD }, props || {})); }catch(e){} }
