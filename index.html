@@ -622,6 +622,9 @@ body.home .foot, body.home .hint{display:none !important}
 /* B211: flat picker tiles, no gradients. Rank keeps its GOAT photo when it has one. */
 #picker .tile.arcade{background:#1fb3a0 !important}
 #picker .tile.mashup:not(.has-goat){background:#8e44e0 !important}
+/* B212: picker tiles are text only. Descriptions use the game's display face instead of the small body text. */
+#picker .tile.arcade .tile-e, #picker .tile.mashup .tile-e{display:none}
+#picker .tile.arcade .tile-n, #picker .tile.mashup .tile-n{font-family:Impact,"Arial Narrow",sans-serif; font-size:17px; font-weight:400; letter-spacing:.03em; text-transform:uppercase; line-height:1.15; text-shadow:2px 2px 0 #000}
 </style>
 <script src="https://froobaloo.com/kit/froobaloo.js" defer></script>
 </head>
@@ -965,7 +968,7 @@ body.home .foot, body.home .hint{display:none !important}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script>
-const BUILD = "B211";
+const BUILD = "B212";
 /* Analytics: the Froobaloo Amplitude project, shared with the hub. Every event carries game "goat". */
 const AMP_KEY = "6ae928be8b28b6eb768a79b0fdf1fb3f";
 function track(name, props){ try{ if(window.amplitude) window.amplitude.track(name, Object.assign({ game: "goat", build: BUILD }, props || {})); }catch(e){} }
