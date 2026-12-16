@@ -616,6 +616,9 @@ body.home .foot, body.home .hint{display:none !important}
 #picker .tile.arcade .tile-name, #picker .tile.mashup .tile-name{font-size:30px}
 #picker .tile.arcade .tile-n, #picker .tile.mashup .tile-n{font-size:14px; line-height:1.3}
 #picker .tile.arcade, #picker .tile.mashup{align-content:center}
+/* B210: Arcade Ready card: a light veil so the game stays visible behind it; the countdown digit */
+#arcadeWelcome{background:rgba(5,7,14,.25)}
+.arcade-count{margin:0; text-align:center; font-size:84px; line-height:1; color:var(--yellow); text-shadow:4px 4px 0 #000}
 </style>
 <script src="https://froobaloo.com/kit/froobaloo.js" defer></script>
 </head>
@@ -769,20 +772,17 @@ body.home .foot, body.home .hint{display:none !important}
 
       <section class="hidden" id="arcadeWelcome" role="dialog" aria-modal="true" aria-label="Arcade">
         <div class="intro-card cw-card">
-          <button class="ready-x" id="arcadeWelcomeX" aria-label="Close Arcade">&times;</button>
           <div class="intro-band" aria-hidden="true"></div>
           <div class="cw-inner">
             <div class="unlock-hero">
-              <p class="display unlock-title">Ready?</p>
+              <p class="display unlock-title">Get Ready!</p>
             </div>
             <div class="cw-table">
               <p class="unlock-copy">Can you guess the crowd fave’s?</p>
             </div>
           </div>
           <div class="cw-foot">
-            <div class="actions-col">
-              <button class="btn primary" id="arcadeStart"><span>Play now <span class="arcade-cost" id="arcadeCost">🪙 10</span></span></button>
-            </div>
+            <p class="display arcade-count" id="arcadeCount" aria-live="assertive">3</p>
           </div>
         </div>
       </section>
@@ -962,7 +962,7 @@ body.home .foot, body.home .hint{display:none !important}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script>
-const BUILD = "B209";
+const BUILD = "B210";
 /* Analytics: the Froobaloo Amplitude project, shared with the hub. Every event carries game "goat". */
 const AMP_KEY = "6ae928be8b28b6eb768a79b0fdf1fb3f";
 function track(name, props){ try{ if(window.amplitude) window.amplitude.track(name, Object.assign({ game: "goat", build: BUILD }, props || {})); }catch(e){} }
@@ -1371,12 +1371,6 @@ $("arcadeQuit").addEventListener("click", async () => {
   // A game in progress is not saved if quit, so ask first. A finished game has nothing to lose.
   if(arcade && !arcade.done && !await confirmBox("Quit this game?", "Your score for this game will not be saved.", "Quit game")) return;
   openPicker();
-});
-$("arcadeWelcomeX").addEventListener("click", () => { $("arcadeWelcome").classList.add("hidden"); openPicker(); });
-$("arcadeStart").addEventListener("click", () => {
-  $("arcadeWelcome").classList.add("hidden");
-  writeStore("goat_arcade_intro_seen", true);
-  startArcade();
 });
 $("arcadePlayAgain").addEventListener("click", () => { $("arcadeEnd").classList.add("hidden"); showArcadeWelcome(); });
 $("arcadeBack").addEventListener("click", () => { $("arcadeEnd").classList.add("hidden"); openPicker(); });
@@ -2542,11 +2536,25 @@ function openArcadeWhenReady(tries = 0){
   showArcadeWelcome();
 }
 function arcadeIntroSeen(){ return !!readStore("goat_arcade_intro_seen"); }
+/* B210: the Ready card has no buttons. A 3 second countdown starts the game on its own.
+   It stops if the card is closed or the picker opens during the countdown. */
+let arcadeCountTimer = null;
 function showArcadeWelcome(){
-  $("arcadeCost").textContent = TOKENS_ON ? `🪙 ${ARCADE_COST}` : "";
-  $("arcadeCost").classList.toggle("hidden", !TOKENS_ON);
   $("arcadeWelcome").classList.remove("hidden");
-  $("arcadeStart").focus();
+  clearInterval(arcadeCountTimer);
+  let n = 3;
+  $("arcadeCount").textContent = n;
+  arcadeCountTimer = setInterval(() => {
+    if($("arcadeWelcome").classList.contains("hidden") || !$("picker").classList.contains("hidden")){
+      clearInterval(arcadeCountTimer); arcadeCountTimer = null; return;
+    }
+    n--;
+    if(n > 0){ $("arcadeCount").textContent = n; return; }
+    clearInterval(arcadeCountTimer); arcadeCountTimer = null;
+    $("arcadeWelcome").classList.add("hidden");
+    writeStore("goat_arcade_intro_seen", true);
+    startArcade();
+  }, 1000);
 }
 /* Starts a game: needs enough fighters, then spends ARCADE_COST tokens. Short of tokens, the warning modal shows instead. */
 async function startArcade(){
