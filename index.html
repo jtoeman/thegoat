@@ -791,7 +791,7 @@ body.arcade .stage.picked .arcade-tagline{display:none}
             <div class="actions-col">
               <button class="btn primary" id="arcadePlayAgain"><span>Play again</span></button>
               <div class="ar-stats" id="arcadeStats" aria-label="Your arcade stats"></div>
-              <button class="btn" id="arcadeBack"><span>Back to categories</span></button>
+              <button class="btn" id="arcadeBack"><span>Back to modes</span></button>
             </div>
           </div>
         </div>
@@ -927,7 +927,7 @@ body.arcade .stage.picked .arcade-tagline{display:none}
         <div class="intro-card picker-card" id="pickerCard">
           <div class="intro-band" aria-hidden="true"></div>
         <p class="display picker-brand">The GOAT</p>
-        <p class="ko display picker-title">Choose a category</p>
+        <p class="ko display picker-title">Choose a mode</p>
         <div class="tiles" id="tiles"></div>
         <div class="actions" id="pickerActions">
           <button class="btn" id="pickerEdit"><span>Edit</span></button>
@@ -1142,7 +1142,7 @@ CATEGORIES.forEach(cat => {
   cat.items.forEach(f => { f.s = f.n.toLowerCase().replace(/[^a-z]/g, ""); cat.byName[f.n] = f; cat.bySlug[f.s] = f; });
 });
 /* Mashups: every category's items in one shuffled pool. Each item keeps its own portrait style. */
-const MASHUP = {id:"mashup", name:"Mashups", e:"🎲", bg:"linear-gradient(135deg,#8a2be2,#ff2d95)", items:[], ladderKey:"goat_mashup_ladder_v1", seeded:false, art:"letter", mashup:true};
+const MASHUP = {id:"mashup", name:"Rank", e:"🎲", bg:"linear-gradient(135deg,#8a2be2,#ff2d95)", items:[], ladderKey:"goat_mashup_ladder_v1", seeded:false, art:"letter", mashup:true};
 CATEGORIES.forEach(cat => cat.items.forEach(f => { f.art = cat.art; if(!f.img && cat.art === "letter") f.img = "assets/" + cat.id + "/" + photoSlug(f.n) + ".jpg"; MASHUP.items.push(f); }));
 MASHUP.byName = {}; MASHUP.bySlug = {};
 MASHUP.items.forEach(f => { MASHUP.byName[f.n] = f; MASHUP.bySlug[f.s] = f; });
@@ -1656,18 +1656,21 @@ async function connectPilot(){
    never grants the same ref twice, so a repeat call is harmless. Arcade spends ARCADE_COST per game.
    Signed-out viewers have no tokens. */
 const ARCADE_COST = 10;
+const TOKENS_ON = false;      // B207: tokens are hidden everywhere and Arcade is unlimited. Flip to true to bring them back.
 let tokenBalance = null;        // null until the server has answered
 let challengeOrigin = null;     // uid of the player whose challenge link this is, if any
 let challengeRaw = null;        // the challenge's items, e.g. "apple-banana"
 let challengeCredited = false;  // the origin is credited at most once per page load
 /* The balance shows beside ARCADE on its tile: the coin and the number only. Empty until it is known. */
 function tokenLabel(){
+  if(!TOKENS_ON) return "";
   return tokenBalance === null ? "" : `🪙 ${tokenBalance || 0}`;
 }
 function renderTokens(){
   document.querySelectorAll(".tile-tokens").forEach(el => { el.textContent = tokenLabel(); });
 }
 async function refreshTokens(){
+  if(!TOKENS_ON) return;
   if(!db || !uid) return;
   try{
     const { data, error } = await db.rpc("my_tokens");
@@ -1684,6 +1687,7 @@ let actionSeq = 0;
 const TOKEN_TOAST_MS = 1500;
 function markAction(){ return { seq: ++actionSeq, at: Date.now() }; }
 async function earnTokens(act, ...grants){
+  if(!TOKENS_ON) return;
   if(!db || !uid) return 0;
   let total = 0;
   for(const [reason, ref] of grants){
@@ -1717,6 +1721,7 @@ function isTopFiveGoat(cat, name){
 }
 /* Arcade costs ARCADE_COST tokens per game. True when the server took them. */
 async function spendForArcade(){
+  if(!TOKENS_ON) return true;   // B207: Arcade is unlimited
   if(!db || !uid){ toast("Arcade needs a connection to check your tokens."); return false; }
   try{
     const ref = "arcade:" + crypto.randomUUID();
@@ -2220,17 +2225,8 @@ function castVote(side){
   const key = keyFor(winner, loser);
   const entry = Object.assign({ w: winner }, DEVICE, { t: Date.now() });
   const previous = myPicks[key];
-  const firstInCat = CUR !== MASHUP && countPicks((k, p) => p.cat === CUR.id) === 0;
-  const readyBefore = readyCats().map(c => c.id);
-  const wasUnlocked = mashupUnlocked();
   myPicks[key] = entry;
-  refreshMashup();
-  const joined = readyCats().filter(c => !readyBefore.includes(c.id));
-  if(!wasUnlocked && mashupUnlocked()) setTimeout(celebrateUnlock, 300);
-  else if(joined.length && mashupUnlocked()){
-    const names = joined.map(c => c.name).join(" and ");
-    setTimeout(() => showMashupCard(`${names} joined Mashups`, `Fighters from ${names} are now in Mashups. Play them now?`), 300);
-  }
+  refreshMashup();   // B207: Rank is always open, so no unlock or join cards
   // B166: a Mashups match played from a link opens Mashups here. Continue into Mashups after the match (no unlock card).
   if(mode === "challenge" && CUR === MASHUP && !mashupOpenedByPlay()){
     writeStore("goat_mashup_open", true);
@@ -2533,7 +2529,8 @@ function openArcadeWhenReady(tries = 0){
 }
 function arcadeIntroSeen(){ return !!readStore("goat_arcade_intro_seen"); }
 function showArcadeWelcome(){
-  $("arcadeCost").textContent = `🪙 ${ARCADE_COST}`;
+  $("arcadeCost").textContent = TOKENS_ON ? `🪙 ${ARCADE_COST}` : "";
+  $("arcadeCost").classList.toggle("hidden", !TOKENS_ON);
   $("arcadeWelcome").classList.remove("hidden");
   $("arcadeStart").focus();
 }
@@ -2820,15 +2817,12 @@ function readyCats(){ return visibleCats().filter(catReady); }
 /* B166: playing a Mashups match (the featured one, or any shared mashup link) opens Mashups in this browser, across every visible category. */
 const FEATURED_MASHUP = { x: "goldenretriever", y: "friedchickensandwich" };
 function mashupOpenedByPlay(){ return readStore("goat_mashup_open") === true; }
-function mashupUnlocked(){
-  if(mashupOpenedByPlay()) return visibleCats().length > 0;
-  return readyCats().length > 0 && readyCats().length >= Math.min(MASHUP_MIN_CATS, visibleCats().length);
-}
+function mashupUnlocked(){ return true; }   // B207: Rank is always open
 /* Mashups mixes only the categories this player has finished, so it grows as they unlock more. */
 /* A mashup challenge link can name items from categories the player has not finished. Those two stay in the pool for this visit. */
 let challengeItems = [];
 function refreshMashup(){
-  const pool = (mashupOpenedByPlay() ? visibleCats() : readyCats()).flatMap(c => playableItems(c));
+  const pool = CATEGORIES.flatMap(c => playableItems(c));   // B207: Rank mixes every category, hidden or not
   MASHUP.items = pool.concat(challengeItems.filter(f => !pool.includes(f)));
   MASHUP.byName = {}; MASHUP.bySlug = {};
   MASHUP.items.forEach(f => { MASHUP.byName[f.n] = f; MASHUP.bySlug[f.s] = f; });
@@ -2839,7 +2833,7 @@ function mashupTileHTML(){
     return `
     <button class="tile mashup${MASHUP === CUR ? " current" : ""}${top ? " has-goat" : ""}" data-id="mashup" style="background:${tileBg(MASHUP, goatPhoto(MASHUP, top))}">
       ${goatPhoto(MASHUP, top) ? "" : `<span class="tile-e" aria-hidden="true">${MASHUP.e}</span>`}
-      <span class="tile-name display"${goatPhoto(MASHUP, top) ? ' style="margin-top:auto"' : ""}>Mashups (${MASHUP.items.length})</span>
+      <span class="tile-name display"${goatPhoto(MASHUP, top) ? ' style="margin-top:auto"' : ""}>Rank (${MASHUP.items.length})</span>
       <span class="tile-n">Every category, shuffled together</span>
       ${top ? `<span class="tile-goat"><span class="tg-name">${top}</span><img class='crown-ico' src='assets/goat-crown.png' alt=''></span>` : ""}
     </button>`;
@@ -2867,37 +2861,15 @@ function suggestBoxHTML(){
   return `<button type="button" class="suggest-box${hot ? " hot" : ""}" id="suggestBox" disabled><b>${title}</b><span>Coming soon</span></button>`;
 }
 function renderPicker(){
-  const hid = hiddenIds();
-  if(!pickerOrder) pickerOrder = shuffleList(CATEGORIES.map(c => c.id));
-  // The category you last played sits upper left; the rest keep the random order.
-  const ordered = pickerOrder.map(id => CATEGORIES.find(c => c.id === id));
-  // B204: a new user (no picks yet) sees MCU Movies first; everyone else keeps the last-played category first.
-  const isNew = Object.keys(myPicks).length === 0;
-  const first = isNew ? (CATEGORIES.find(c => c.id === NEW_CAT) || null) : (CUR && CATEGORIES.includes(CUR) ? CUR : null);
-  const shown = (first ? [first, ...ordered.filter(c => c !== first)] : ordered).filter(c => editing || !hid.has(c.id));
-  const tiles = shown.map(c => {
-    const top = categoryTop(c);
-    const off = hid.has(c.id);
-    const photo = goatPhoto(c, top);
-    return `
-    <button class="tile${c === CUR ? " current" : ""}${off ? " is-hidden" : ""}${top ? " has-goat" : ""}" data-id="${c.id}" style="background:${tileBg(c, photo)}">
-      ${photo ? "" : `<span class="tile-e" aria-hidden="true">${c.e}</span>`}
-      ${c.id === NEW_CAT ? '<span class="burst" aria-hidden="true">New</span>' : ""}
-      <span class="tile-name display"${photo ? ' style="margin-top:auto"' : ""}>${c.name} (${playableItems(c).length})</span>
-      ${top ? `<span class="tile-goat"><span class="tg-name">${top}</span><img class='crown-ico' src='assets/goat-crown.png' alt=''></span>` : ""}
-      ${editing ? `<span class="hide-tag">${off ? "Show" : "Hide"}</span>` : ""}
-    </button>`;
-  });
-  // Mashups is always the 5th entry (or last, if there are fewer than 5 categories showing).
-  // Layout: two categories, Arcade (full width), two categories, Mashups (full width), the rest.
-  tiles.splice(Math.min(2, tiles.length), 0, arcadeTileHTML());
-  tiles.splice(Math.min(5, tiles.length), 0, mashupTileHTML());
-  $("tiles").innerHTML = `<div class="tile-grid">${tiles.join("")}</div>`;
+  // B207: Arcade and Rank are the only modes. Category tiles and Edit are gone for now.
+  $("tiles").innerHTML = `<div class="tile-grid">${arcadeTileHTML()}${mashupTileHTML()}</div>`;
   requestAnimationFrame(fitNames);
-  $("pickerNote").textContent = editing ? "Hidden categories leave the picker and Mashups. Tap a box to hide or show it." : "";
-  $("pickerNote").classList.toggle("hidden", !editing);
+  $("pickerEdit").classList.add("hidden");
+  $("pickerNote").textContent = "";
+  $("pickerNote").classList.add("hidden");
 }
 function setCategory(cat){
+  cat = MASHUP;   // B207: Rank is the only play mode for now
   if(cat === CUR) return;
   if(mode === "arcade") arcadeLeave();
   if(S) saveLadder();
@@ -2968,8 +2940,8 @@ function coachSteps(){
   const share = (text) => () => openShare(text, catUrl());
   return [
     { id: "pick", event: "intro", when: () => !$("picker").classList.contains("hidden") && mode !== "challenge",
-      title: "Pick a category",
-      body: ["Each category is its own bracket of fighters. Choose one to start building your GOAT."],
+      title: "Pick a mode",
+      body: ["Arcade is a guessing game with unlimited replays. Rank mixes every category into one bracket of fighters."],
       actions: [{ label: "Got it" }] },
     { id: "ab", event: "land", when: () => mode !== "challenge" && !!CUR && !!S && S.queue.length > 0,
       title: "Head to head",
@@ -3131,13 +3103,6 @@ $("tiles").addEventListener("click", e => {
     if(CUR === MASHUP && S && !S.queue.length) startFreshHere(); else setCategory(MASHUP);
     return;
   }
-  const c = CATEGORIES.find(x => x.id === b.dataset.id);
-  closePicker();
-  if(c === CUR && S && !S.queue.length){ startRunNow(); return; }
-  pendingCatWelcome = true;
-  addCoach("land");
-  setCategory(c);
-  showCatWelcome();
 });
 
 /* While a fighter is dragged toward the rival, it brightens and the rival grays. p runs 0 to 1. */
@@ -3247,13 +3212,10 @@ function advanceMatch(){
   }
   if(mode === "challenge" || mode === "oneoff"){
     // After a challenge, the player is taken into the category of the item they picked.
-    const picked = mode === "challenge" && lastWinner ? lastWinner.name : null;
-    const home = picked ? CATEGORIES.find(c => c.byName[picked]) : null;
     mode = "ladder";
     challengePair = null;
     challengeItems = [];
     history.replaceState(null, "", location.href.split("#")[0]);
-    if(home && home !== CUR){ setCategory(home); return; }
   }
   renderMatch();
 }
@@ -3343,13 +3305,11 @@ function yoursHTML(){
   let html;
   if(document.body.classList.contains("home")){
     const done = readyCats().length;
-    const note = mashupUnlocked()
-      ? "Mashups are open. Tap a category to play it."
-      : `Mashups open once you make ${MASHUP_PICKS} picks in any ${MASHUP_MIN_CATS} categories (or crown a GOAT in them): ${done} of ${MASHUP_MIN_CATS} ready.`;
+    const note = "Rank mixes every category into one bracket. Arcade is unlimited.";
     const cards = visibleCats().map(c => {
       const n = Math.min(categoryPicks(c), MASHUP_PICKS);
       const top = categoryTop(c);
-      return `<button class="cat-card" data-cat="${c.id}" type="button">
+      return `<div class="cat-card">
         <span class="cc-e" aria-hidden="true">${c.e}</span>
         <span class="cc-body">
           <b class="display">${c.name}</b>
@@ -3357,7 +3317,7 @@ function yoursHTML(){
           <span class="prog"><span class="prog-fill" data-w="${Math.round(100 * n / MASHUP_PICKS)}"></span></span>
           <span class="cc-meta">${n} of ${MASHUP_PICKS} picks</span>
         </span>
-      </button>`;
+      </div>`;
     }).join("");
     const readyN = readyCats().length;
     const mTop = categoryTop(MASHUP);
@@ -3370,7 +3330,7 @@ function yoursHTML(){
             <b class="display">Mashups</b>
             <span class="cc-meta">${matchupWord(mCount)}${mTop ? " · <img class='crown-ico' src='assets/goat-crown.png' alt=''> " + mTop : ""}</span>
             <span class="prog"><span class="prog-fill" data-w="100"></span></span>
-            <span class="cc-meta">Open. Mixes the ${readyCats().length} categories you've finished. Tap to play.</span>
+            <span class="cc-meta">Open. Mixes every category. Tap to play.</span>
           </span>
         </button>`
       : `<div class="cat-card mash-card locked" aria-disabled="true">
@@ -3558,7 +3518,7 @@ function featuredMashupHTML(){
     <span class="cc-body">
       <b class="display">Featured mashup</b>
       <span class="cc-meta">Golden Retriever or Fried Chicken Sandwich?</span>
-      <span class="cc-meta">Blind vote. Playing it opens Mashups.</span>
+      <span class="cc-meta">Blind vote. Playing it opens Rank.</span>
     </span>
   </button>`;
 }
@@ -3575,7 +3535,7 @@ $("statsBody").addEventListener("click", e => {
   const card = e.target.closest("[data-cat]");
   if(card){
     const c = card.dataset.cat === "mashup" ? MASHUP : CATEGORIES.find(x => x.id === card.dataset.cat);
-    if(!c || (c === MASHUP && !mashupUnlocked())) return;
+    if(!c || c !== MASHUP) return;
     $("statsPanel").classList.add("hidden");
     pendingCatWelcome = true;
     addCoach("land");
@@ -4001,29 +3961,18 @@ function init(){
   challengeOrigin = origin ? origin.toLowerCase() : null;
   challengeRaw = raw ? raw.toLowerCase() : null;
   let challenge = null;
+  // B207: every challenge link is a Rank matchup. The last two slugs name the fighters, in any category.
   if(raw){
     const t = raw.toLowerCase().split("-").filter(Boolean);
-    const isMashup = t.length === 3 && t[0] === "mashup";
-    const cat = isMashup ? MASHUP : (t.length === 3 ? CATEGORIES.find(c => c.id === t[0]) : (t.length === 2 ? CATEGORIES[0] : null));
-    // Mashup links look items up in every category, so a link works whether or not the player has unlocked them.
-    const find = s => isMashup ? CATEGORIES.map(c => c.bySlug[s]).find(Boolean) : (cat && cat.bySlug[s]);
-    const x = cat && t.length >= 2 ? find(t[t.length - 2]) : null;
-    const y = cat && t.length >= 2 ? find(t[t.length - 1]) : null;
-    if(cat && x && y && x !== y){
-      challenge = { cat, x: x.n, y: y.n };
-      if(isMashup) challengeItems = [x, y];
+    const find = s => CATEGORIES.map(c => c.bySlug[s]).find(Boolean);
+    const x = t.length >= 2 ? find(t[t.length - 2]) : null;
+    const y = t.length >= 2 ? find(t[t.length - 1]) : null;
+    if(x && y && x !== y){
+      challenge = { cat: MASHUP, x: x.n, y: y.n };
+      challengeItems = [x, y];
     }
   }
-  CUR = challenge ? challenge.cat : (CATEGORIES.find(c => c.id === readStore("goat_cat")) || (readStore("goat_cat") === "mashup" ? MASHUP : CATEGORIES[0]));
-  if(!challenge){
-    const catHash = (location.hash.match(/#cat-([a-z0-9-]+)/i) || [])[1];
-    if(catHash){
-      const id = catHash.toLowerCase();
-      const linked = id === "mashup" ? MASHUP : CATEGORIES.find(c => c.id === id);
-      if(linked) CUR = linked;
-    }
-  }
-  if(!challenge && isHidden(CUR) && visibleCats()[0]) CUR = visibleCats()[0];
+  CUR = MASHUP;   // B207: Rank is the only play mode for now; old category links and saved categories land here
   $("catLabel").textContent = CUR.name;
   recomputeWins();
   S = loadLadder(CUR) || newRunState([]);
