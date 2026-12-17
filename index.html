@@ -637,6 +637,8 @@ body:has(#boot:not(.hidden)) .topbar, body:has(#boot:not(.hidden)) .foot{display
 #picker .tile.arcade .tile-n, #picker .tile.mashup .tile-n{font-family:-apple-system,"Helvetica Neue",Arial,sans-serif; font-size:18px; font-weight:600; letter-spacing:0; text-transform:none; line-height:1.3; text-shadow:none; color:#fff; margin:0 0 8px}
 /* B216: no gold ring on the Rank tile in the picker; the tile border is the normal black */
 #picker .tile.current{box-shadow:4px 4px 0 #000 !important}
+/* B217: the Get Ready card is solid. Nothing from the match shows behind it while the countdown runs. */
+#arcadeWelcome{background:#05070e}
 </style>
 <script src="https://froobaloo.com/kit/froobaloo.js" defer></script>
 </head>
@@ -980,7 +982,7 @@ body:has(#boot:not(.hidden)) .topbar, body:has(#boot:not(.hidden)) .foot{display
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script>
-const BUILD = "B216";
+const BUILD = "B217";
 /* Analytics: the Froobaloo Amplitude project, shared with the hub. Every event carries game "goat". */
 const AMP_KEY = "6ae928be8b28b6eb768a79b0fdf1fb3f";
 function track(name, props){ try{ if(window.amplitude) window.amplitude.track(name, Object.assign({ game: "goat", build: BUILD }, props || {})); }catch(e){} }
@@ -2481,7 +2483,20 @@ const ARCADE_FAKE_KEYS = ["Beyoncé__Chicken Parm Sub", "Chicken Parm Sub__Colli
    - Same-category matchups: each category's ARCADE_TOP_PER_CATEGORY most-picked matchups.
    Pairs never include a fighter the player has crowned in that category. Each game draws ARCADE_ROUNDS pairs,
    no fighter twice, in random order. Each pair is [a, b, category]. */
-const ARCADE_TOP_PER_CATEGORY = 5;
+const ARCADE_TOP_PER_CATEGORY = 40;   // B217: a wide pool, so games do not keep drawing the same top pairs
+const ARCADE_RECENT_KEY = "goat_arcade_recent";   // B217: the last pairs played on this device, skipped next time
+const ARCADE_RECENT_MAX = 80;
+function arcadePairKey(a, b){ return [a, b].sort().join("__"); }
+function arcadeRecentSet(){
+  try{ return new Set(JSON.parse(localStorage.getItem(ARCADE_RECENT_KEY) || "[]")); }catch(e){ return new Set(); }
+}
+function rememberArcadePairs(pairs){
+  try{
+    const list = JSON.parse(localStorage.getItem(ARCADE_RECENT_KEY) || "[]");
+    for(const [a, b] of pairs) list.push(arcadePairKey(a, b));
+    localStorage.setItem(ARCADE_RECENT_KEY, JSON.stringify(list.slice(-ARCADE_RECENT_MAX)));
+  }catch(e){}
+}
 let arcadeSpares = [];   // unused candidates from the same pool, for swapping in a pair whose picks drop below ARCADE_MIN_PICKS
 function buildArcadeRounds(){
   const cats = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
@@ -2498,7 +2513,6 @@ function buildArcadeRounds(){
     const [a, b] = pairOf(pk);
     mashup.push([a, b, "mashup", total("mashup|" + pk)]);
   };
-  ARCADE_FAKE_KEYS.forEach(addMashup);
   const same = {};
   if(matchupCounts) for(const key of matchupCounts.keys()){
     const bar = key.indexOf("|"), catId = key.slice(0, bar), pk = key.slice(bar + 1);
@@ -2517,19 +2531,24 @@ function buildArcadeRounds(){
     ? fromVisible(a) && fromVisible(b) && !isCrowned(a, null) && !isCrowned(b, null)
     : vis.has(catId) && !isCrowned(a, catId) && !isCrowned(b, catId);
   const topSame = Object.values(same).flatMap(list => list.sort((x, y) => y[3] - x[3]).slice(0, ARCADE_TOP_PER_CATEGORY)).filter(ok);
-  const topMashup = mashup.filter(ok).sort((x, y) => y[3] - x[3]).slice(0, 60);
+  const topMashup = mashup.filter(ok).sort((x, y) => y[3] - x[3]).slice(0, 400);
   // Up to half the game comes from the same-category challenges, the rest from Mashups, and any gap is filled from either.
   const used = new Set(), pairs = [];
-  const take = (list, max) => {
+  const recent = arcadeRecentSet();
+  const take = (list, max, avoidRecent = true) => {
     for(const [a, b, catId] of shuffleList(list)){
       if(pairs.length >= max) break;
       if(used.has(a) || used.has(b)) continue;
+      if(avoidRecent && recent.has(arcadePairKey(a, b))) continue;
       used.add(a); used.add(b); pairs.push([a, b, catId]);
     }
   };
   take(topSame, ARCADE_ROUNDS / 2);
   take(topMashup, ARCADE_ROUNDS);
   take(topSame, ARCADE_ROUNDS);
+  // B217: still short? Allow pairs from the last games, then the fixed seed pairs as a last resort.
+  if(pairs.length < ARCADE_ROUNDS) take([...topSame, ...topMashup], ARCADE_ROUNDS, false);
+  if(pairs.length < ARCADE_ROUNDS) take(ARCADE_FAKE_KEYS.map(pk => { const [a, b] = pairOf(pk); return [a, b, "mashup", 0]; }).filter(ok), ARCADE_ROUNDS, false);
   arcadeSpares = shuffleList([...topSame, ...topMashup].filter(([a, b]) => !used.has(a) && !used.has(b)));
   return shuffleList(pairs);
 }
@@ -2600,6 +2619,7 @@ function beginArcade(pairs){
     try{ history.replaceState(null, "", location.pathname.replace(/\/+$/, "") + "/arcade"); }catch(e){}
   }
   arcade = { round: 0, score: 0, pairs, log: [], deadline: 0, timer: null, revealed: false, done: false, taglines: shuffleList(ARCADE_TAGLINES) };
+  rememberArcadePairs(pairs);   // B217
   mode = "arcade";
   document.body.classList.add("arcade");
   $("catLabel").textContent = ARCADE_TITLE;
