@@ -628,6 +628,13 @@ body.home .foot, body.home .hint{display:none !important}
 #picker .tile.arcade .tile-n, #picker .tile.mashup .tile-n{font-family:Impact,"Arial Narrow",sans-serif; font-size:17px; font-weight:400; letter-spacing:.03em; text-transform:uppercase; line-height:1.15; text-shadow:2px 2px 0 #000}
 /* B213: the picker is the main menu. No Back button; a tap on the backdrop returns to a match in progress. */
 #pickerActions{display:none !important}
+/* B215: while the game loads, only the loading card shows. The top bar and footer are hidden. */
+body:has(#boot:not(.hidden)) .topbar, body:has(#boot:not(.hidden)) .foot{display:none !important}
+/* B215: picker tiles use option 5: darker flat colors, a white underline under the name, sentence-case descriptions */
+#picker .tile.arcade{background:#17897a !important}
+#picker .tile.mashup:not(.has-goat){background:#6a2fc0 !important}
+#picker .tile.arcade .tile-name, #picker .tile.mashup .tile-name{font-family:Impact,"Arial Black",sans-serif; font-size:42px; line-height:1; text-shadow:none; border-bottom:4px solid #fff; padding-bottom:8px; display:inline-block; align-self:flex-start; margin:0 0 14px}
+#picker .tile.arcade .tile-n, #picker .tile.mashup .tile-n{font-family:-apple-system,"Helvetica Neue",Arial,sans-serif; font-size:18px; font-weight:600; letter-spacing:0; text-transform:none; line-height:1.3; text-shadow:none; color:#fff; margin:0 0 8px}
 </style>
 <script src="https://froobaloo.com/kit/froobaloo.js" defer></script>
 </head>
@@ -971,7 +978,7 @@ body.home .foot, body.home .hint{display:none !important}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0"></script>
 <script>
-const BUILD = "B214";
+const BUILD = "B215";
 /* Analytics: the Froobaloo Amplitude project, shared with the hub. Every event carries game "goat". */
 const AMP_KEY = "6ae928be8b28b6eb768a79b0fdf1fb3f";
 function track(name, props){ try{ if(window.amplitude) window.amplitude.track(name, Object.assign({ game: "goat", build: BUILD }, props || {})); }catch(e){} }
